@@ -19,6 +19,22 @@ jobs:
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
+      - name: Lock text size to 100 percent
+        run: |
+          F=$(find android/app/src/main/java -name MainActivity.java)
+          PKG=$(grep -m1 '^package ' "$F" | sed 's/package //; s/;//')
+          cat > "$F" <<JAVA
+          package $PKG;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getBridge().getWebView().getSettings().setTextZoom(100);
+              }
+          }
+          JAVA
       - name: Add permanent signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
