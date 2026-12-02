@@ -19,6 +19,28 @@ jobs:
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
+      - name: Apply app icon from icon-512.png
+        run: |
+          test -f icon-512.png || (echo "icon-512.png NOT FOUND in repo main folder" && exit 1)
+          mkdir -p assets
+          npm install --no-save @capacitor/assets@3
+          cat > make-icons.js <<'JS'
+          const sharp = require('sharp');
+          const fs = require('fs');
+          (async () => {
+            const flat = sharp('icon-512.png').flatten({ background: '#ffffff' });
+            const big = await flat.clone().resize(1024, 1024).png().toBuffer();
+            fs.writeFileSync('assets/icon-only.png', big);
+            fs.writeFileSync('assets/icon-foreground.png', big);
+            const { data, info } = await flat.clone().raw().toBuffer({ resolveWithObject: true });
+            const i = (2 * info.width + 2) * info.channels;
+            await sharp({ create: { width: 1024, height: 1024, channels: 3, background: { r: data[i], g: data[i + 1], b: data[i + 2] } } }).png().toFile('assets/icon-background.png');
+          })();
+          JS
+          node make-icons.js
+          npx capacitor-assets generate --android
+          rm -f android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
+          ls -la android/app/src/main/res/mipmap-xxxhdpi
       - name: Lock text size to 100 percent
         run: |
           F=$(find android/app/src/main/java -name MainActivity.java)
