@@ -16,6 +16,7 @@ jobs:
         run: |
           mkdir www
           rsync -a --exclude='.git' --exclude='.github' --exclude='www' --exclude='node_modules' --exclude='sw.js' --exclude='package.json' --exclude='package-lock.json' --exclude='capacitor.config.json' ./ www/
+          sed -i 's/window\.print()/(window.AndroidPrint?window.AndroidPrint.print():window.print())/g' www/index.html
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
@@ -41,19 +42,79 @@ jobs:
           npx capacitor-assets generate --android
           rm -f android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
           ls -la android/app/src/main/res/mipmap-xxxhdpi
-      - name: Lock text size to 100 percent
+      - name: Lock text size and add PDF print support
         run: |
           F=$(find android/app/src/main/java -name MainActivity.java)
           PKG=$(grep -m1 '^package ' "$F" | sed 's/package //; s/;//')
           cat > "$F" <<JAVA
           package $PKG;
+
+          import android.content.Context;
           import android.os.Bundle;
+          import android.os.CancellationSignal;
+          import android.os.ParcelFileDescriptor;
+          import android.print.PageRange;
+          import android.print.PrintAttributes;
+          import android.print.PrintDocumentAdapter;
+          import android.print.PrintManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
           import com.getcapacitor.BridgeActivity;
+
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  getBridge().getWebView().getSettings().setTextZoom(100);
+                  final WebView webView = getBridge().getWebView();
+                  webView.getSettings().setTextZoom(100);
+                  webView.addJavascriptInterface(new PrintBridge(webView), "AndroidPrint");
+              }
+
+              private class PrintBridge {
+                  private final WebView wv;
+
+                  PrintBridge(WebView w) {
+                      wv = w;
+                  }
+
+                  @JavascriptInterface
+                  public void print() {
+                      runOnUiThread(new Runnable() {
+                          @Override
+                          public void run() {
+                              PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                              final PrintDocumentAdapter inner = wv.createPrintDocumentAdapter("Daily Report");
+                              PrintDocumentAdapter adapter = new PrintDocumentAdapter() {
+                                  @Override
+                                  public void onStart() {
+                                      inner.onStart();
+                                  }
+
+                                  @Override
+                                  public void onLayout(PrintAttributes oldAttrs, PrintAttributes newAttrs, CancellationSignal signal, LayoutResultCallback callback, Bundle extras) {
+                                      inner.onLayout(oldAttrs, newAttrs, signal, callback, extras);
+                                  }
+
+                                  @Override
+                                  public void onWrite(PageRange[] pages, ParcelFileDescriptor dest, CancellationSignal signal, WriteResultCallback callback) {
+                                      inner.onWrite(pages, dest, signal, callback);
+                                  }
+
+                                  @Override
+                                  public void onFinish() {
+                                      inner.onFinish();
+                                      wv.post(new Runnable() {
+                                          @Override
+                                          public void run() {
+                                              wv.evaluateJavascript("if(window.onafterprint){window.onafterprint();}", null);
+                                          }
+                                      });
+                                  }
+                              };
+                              pm.print("Daily Report", adapter, new PrintAttributes.Builder().build());
+                          }
+                      });
+                  }
               }
           }
           JAVA
