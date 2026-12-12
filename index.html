@@ -94,7 +94,7 @@ body.rpo>*:not(#rp){display:none!important}body.rpo{padding:0;max-width:none;bac
 .nl{display:block;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
 .nv{display:block;font-size:32px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nv.x1{font-size:28px}.nv.x2{font-size:24px}.nv.x3{font-size:20px}
-.bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--bd);margin-top:8px}
+.bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--bd);margin-top:14px}
 .bar i{display:block;height:100%}.be{background:var(--ex)}.bt{background:var(--tr)}.br{background:var(--cr)}
 .bcap{font-size:11px;color:var(--mut);font-weight:600;margin:6px 0 2px}
 .sx{margin-top:8px}.sx td{padding:11px 2px;font-size:14px}
@@ -155,9 +155,8 @@ function sym(c){return SYM[c]||c;}
 function fm(c,v){var y=sym(c),n=(Math.abs(v)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});return (v<0?'\u2212':'')+y+(/[A-Za-z]$/.test(y)?'\u00a0':'')+n;}
 function chip(c){return '<span class="cur" title="'+esc(c)+'">'+esc(sym(c))+'</span>';}
 function bigCls(t){var n=t.length;return n>16?' x3':n>13?' x2':n>10?' x1':'';}
-function sumCard(c,a,ttl,meta){var db=a.e+a.t,net=a.c-db,mx=Math.max(a.c,db),pe=mx?a.e*100/mx:0,pt=mx?a.t*100/mx:0,pr=(mx&&a.c>db)?(a.c-db)*100/mx:0,used=a.c>0?Math.round(db*100/a.c):null,nt=fm(c,net);
+function sumCard(c,a,ttl,meta){var db=a.e+a.t,net=a.c-db,mx=Math.max(a.c,db),pe=mx?a.e*100/mx:0,pt=mx?a.t*100/mx:0,pr=(mx&&a.c>db)?(a.c-db)*100/mx:0,used=a.c>0?Math.round(db*100/a.c):null;
  return '<div class="card sm"><div class="smh">'+chip(c)+'<div class="smt"><b>'+esc(ttl)+'</b><small>'+esc(meta)+'</small></div></div>'
-  +'<div class="net"><span class="nl">Net balance</span><span class="nv'+bigCls(nt)+' '+(net>=0?'cc':'ce')+'">'+(net>0?'+':'')+nt+'</span></div>'
   +(mx?'<div class="bar"><i class="be" style="width:'+pe+'%"></i><i class="bt" style="width:'+pt+'%"></i><i class="br" style="width:'+pr+'%"></i></div><div class="bcap">'+(used===null?'No credits in this period':'<span class="'+(used>100?'ce':'')+'">'+used+'% of credits used</span>')+'</div>':'')
   +'<table class="sx"><tr><td><u class="d1"></u>Credits</td><td class="cc">'+fm(c,a.c)+'</td></tr><tr><td><u class="d2"></u>Expenses</td><td class="ce">'+fm(c,a.e)+'</td></tr><tr><td><u class="d3"></u>Transferred</td><td class="ct">'+fm(c,a.t)+'</td></tr><tr class="tot"><td>Total debits</td><td>'+fm(c,db)+'</td></tr></table></div>';}
 function totCard(c,lab,cls,sg,v,n){var t=fm(c,v);return '<div class="card sm"><div class="smh">'+chip(c)+'<div class="smt"><b>'+lab+'</b><small>'+n+(n===1?' entry':' entries')+'</small></div></div><div class="net"><span class="nv'+bigCls(t)+' '+cls+'">'+sg+t+'</span></div></div>';}
