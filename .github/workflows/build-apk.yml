@@ -17,6 +17,24 @@ jobs:
           mkdir www
           rsync -a --exclude='.git' --exclude='.github' --exclude='www' --exclude='node_modules' --exclude='sw.js' --exclude='package.json' --exclude='package-lock.json' --exclude='capacitor.config.json' ./ www/
           sed -i 's/window\.print()/(window.AndroidPrint?window.AndroidPrint.print():window.print())/g' www/index.html
+          cat > www/_fs.js <<'FSJS'
+          (function(){
+          var o=HTMLAnchorElement.prototype.click;
+          HTMLAnchorElement.prototype.click=function(){
+           var a=this,h=a.href||'';
+           if(window.AndroidFile&&a.download&&h.indexOf('blob:')===0){
+            fetch(h).then(function(r){return r.blob();}).then(function(b){
+             var fr=new FileReader();
+             fr.onload=function(){var s=String(fr.result),ok=false;
+              try{ok=window.AndroidFile.save(a.download,b.type||'application/octet-stream',s.slice(s.indexOf(',')+1));}catch(e){}
+              if(!ok)alert('Could not save the file.');};
+             fr.readAsDataURL(b);
+            }).catch(function(){alert('Could not save the file.');});
+            return;}
+           return o.apply(this,arguments);};
+          })();
+          FSJS
+          sed -i '0,/<head>/s#<head>#<head><script src="_fs.js"></script>#' www/index.html
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
@@ -68,6 +86,42 @@ jobs:
                   final WebView webView = getBridge().getWebView();
                   webView.getSettings().setTextZoom(100);
                   webView.addJavascriptInterface(new PrintBridge(webView), "AndroidPrint");
+                  webView.addJavascriptInterface(new FileBridge(), "AndroidFile");
+              }
+
+              private class FileBridge {
+                  @JavascriptInterface
+                  public boolean save(final String name, String mime, String b64) {
+                      try {
+                          byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                          if (android.os.Build.VERSION.SDK_INT >= 29) {
+                              android.content.ContentValues cv = new android.content.ContentValues();
+                              cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                              cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                              cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                              android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                              if (uri == null) return false;
+                              java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                              os.write(data);
+                              os.close();
+                          } else {
+                              java.io.File dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                              dir.mkdirs();
+                              java.io.FileOutputStream os = new java.io.FileOutputStream(new java.io.File(dir, name));
+                              os.write(data);
+                              os.close();
+                          }
+                          runOnUiThread(new Runnable() {
+                              @Override
+                              public void run() {
+                                  android.widget.Toast.makeText(MainActivity.this, "Saved to Downloads: " + name, android.widget.Toast.LENGTH_LONG).show();
+                              }
+                          });
+                          return true;
+                      } catch (Exception e) {
+                          return false;
+                      }
+                  }
               }
 
               private class PrintBridge {
